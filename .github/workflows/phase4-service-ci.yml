@@ -1,0 +1,107 @@
+name: Phase 4 service CI
+
+on:
+  workflow_call:
+    inputs:
+      service:
+        description: Service repository name
+        required: true
+        type: string
+      coverage-minimum:
+        description: Minimum line coverage percentage
+        required: false
+        default: 80
+        type: number
+
+jobs:
+  route:
+    name: Route
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - name: Validate service and branch route
+        env:
+          SERVICE: ${{ inputs.service }}
+          EVENT_NAME: ${{ github.event_name }}
+          HEAD_BRANCH: ${{ github.head_ref }}
+          BASE_BRANCH: ${{ github.base_ref }}
+          SOURCE_BRANCH: ${{ github.ref_name }}
+        shell: bash
+        run: |
+          case "$SERVICE" in
+            ms-os|ms-billing|ms-execution|ms-inventory|ms-notification|bff-office|bff-customer) ;;
+            *) echo "::error::Serviço não autorizado: $SERVICE"; exit 1 ;;
+          esac
+          if [[ "$EVENT_NAME" == pull_request ]]; then
+            case "$BASE_BRANCH:$HEAD_BRANCH" in
+              develop:feature/*|release/*:develop|prod:release/*|main:prod) ;;
+              *) echo "::error::Rota inválida: $HEAD_BRANCH -> $BASE_BRANCH"; exit 1 ;;
+            esac
+          elif [[ "$EVENT_NAME" == push ]]; then
+            if [[ ! "$SOURCE_BRANCH" =~ ^feature/[a-z0-9][a-z0-9._/-]*$ &&
+                  "$SOURCE_BRANCH" != develop && "$SOURCE_BRANCH" != prod &&
+                  ! "$SOURCE_BRANCH" =~ ^release/v[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+              echo "::error::Nome de branch inválido: $SOURCE_BRANCH"; exit 1
+            fi
+          fi
+
+  verify:
+    name: Verify
+    needs: route
+    if: github.event_name != 'pull_request' || github.base_ref != 'main'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+      - uses: gradle/actions/setup-gradle@v4
+      - name: Build, test and generate coverage
+        run: ./gradlew clean build jacocoTestReport --no-daemon
+      - name: Verify line coverage
+        env:
+          MINIMUM: ${{ inputs.coverage-minimum }}
+        run: |
+          python3 - <<'PY'
+          import os
+          import xml.etree.ElementTree as ET
+
+          root = ET.parse('build/reports/jacoco/test/jacocoTestReport.xml').getroot()
+          counter = next(item for item in root.findall('counter') if item.attrib['type'] == 'LINE')
+          covered = int(counter.attrib['covered'])
+          missed = int(counter.attrib['missed'])
+          ratio = 100 * covered / (covered + missed) if covered + missed else 0
+          minimum = float(os.environ['MINIMUM'])
+          print(f'Line coverage: {ratio:.1f}% (minimum {minimum:.1f}%)')
+          if ratio < minimum:
+              raise SystemExit('Coverage gate failed')
+          PY
+      - name: Dependency, configuration and secret scan
+        uses: aquasecurity/trivy-action@v0.36.0
+        with:
+          scan-type: fs
+          scan-ref: .
+          scanners: vuln,misconfig,secret
+          severity: HIGH,CRITICAL
+          exit-code: '1'
+      - name: Build service image
+        env:
+          SERVICE: ${{ inputs.service }}
+        run: docker build --pull --tag "$SERVICE:ci" .
+      - name: Scan service image
+        uses: aquasecurity/trivy-action@v0.36.0
+        with:
+          image-ref: ${{ inputs.service }}:ci
+          severity: HIGH,CRITICAL
+          exit-code: '1'
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: ${{ inputs.service }}-reports
+          path: build/reports/
