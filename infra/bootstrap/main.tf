@@ -38,6 +38,7 @@ locals {
     fiap-lambda      = "1378444263"
     fiap-k8s         = "1378460324"
     fiap-database    = "1378461621"
+    ms-os            = "1505055018"
   }
 }
 

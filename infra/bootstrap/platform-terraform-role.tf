@@ -1,5 +1,5 @@
 locals {
-  platform_role_names        = ["fiap-shared-eks-cluster", "fiap-shared-eks-nodes", "fiap-aws-load-balancer-controller", "fiap-eks-deploy-runner", "fiap-platform-bootstrap", "fiap-observability-probe", "fiap-uptime-probe", "fiap-application-develop", "fiap-application-homol", "fiap-application-prod"]
+  platform_role_names        = ["fiap-shared-eks-cluster", "fiap-shared-eks-nodes", "fiap-aws-load-balancer-controller", "fiap-eks-deploy-runner", "fiap-phase4-service-deploy", "fiap-platform-bootstrap", "fiap-observability-probe", "fiap-uptime-probe", "fiap-application-develop", "fiap-application-homol", "fiap-application-prod"]
   platform_network_resources = [for kind in ["vpc", "subnet", "internet-gateway", "route-table", "elastic-ip", "natgateway", "vpc-endpoint", "security-group", "security-group-rule", "network-interface"] : "arn:aws:ec2:sa-east-1:456687462806:${kind}/*"]
 }
 
@@ -100,7 +100,7 @@ resource "aws_iam_role_policy" "github_platform_terraform" {
         ]
       },
       {
-        Effect = "Allow", Action = ["codebuild:CreateProject", "codebuild:UpdateProject", "codebuild:DeleteProject", "codebuild:BatchGetProjects"], Resource = ["arn:aws:codebuild:sa-east-1:456687462806:project/fiap-eks-deploy", "arn:aws:codebuild:sa-east-1:456687462806:project/fiap-platform-bootstrap"]
+        Effect = "Allow", Action = ["codebuild:CreateProject", "codebuild:UpdateProject", "codebuild:DeleteProject", "codebuild:BatchGetProjects"], Resource = ["arn:aws:codebuild:sa-east-1:456687462806:project/fiap-eks-deploy", "arn:aws:codebuild:sa-east-1:456687462806:project/fiap-platform-bootstrap", "arn:aws:codebuild:sa-east-1:456687462806:project/fiap-phase4-service-deploy"]
       },
       {
         Effect = "Allow", Action = ["secretsmanager:CreateSecret", "secretsmanager:DeleteSecret", "secretsmanager:DescribeSecret", "secretsmanager:GetResourcePolicy", "secretsmanager:UpdateSecret", "secretsmanager:TagResource", "secretsmanager:UntagResource", "secretsmanager:RestoreSecret"], Resource = "arn:aws:secretsmanager:sa-east-1:456687462806:secret:fiap/shared/newrelic-*"

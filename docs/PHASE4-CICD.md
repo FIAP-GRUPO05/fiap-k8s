@@ -42,3 +42,19 @@ consumidor serão adicionadas junto com os contratos e handlers correspondentes.
 Antes da ativação em AWS, validar o perfil da conta `456687462806` e a confiança
 OIDC do GitHub Actions. O erro atual de `AssumeRoleWithWebIdentity` interrompe os
 checks de PR dos repositórios de infraestrutura antes de Terraform ou deploy.
+
+### Piloto de deploy do `ms-os`
+
+O bootstrap cria o repositório ECR `ms-os` com tags imutáveis e uma role OIDC que
+aceita apenas pushes na branch `develop` desse repositório. A plataforma cria o
+CodeBuild `fiap-phase4-service-deploy`, que acessa o cluster privado. O script de
+deploy aceita apenas o digest SHA-256 da imagem ECR do serviço, obtém o segredo
+`fiap/develop/postgres-ms-os` e cria ServiceAccount, Secret, Deployment e Service
+no namespace `develop`. O readiness probe e o resultado do rollout bloqueiam a
+publicação seguinte quando o pod não está saudável.
+
+O job é ativado pela variável de repositório `FIAP_PHASE4_DEPLOY_ENABLED=true`.
+Deixe-a desativada até aplicar o bootstrap, a plataforma e o banco da Fase 4.
+O publicador de outbox segue desligado no piloto enquanto SNS/SQS ainda não foram
+provisionados. As promoções para homologação e produção serão habilitadas após a
+validação do piloto em desenvolvimento.
