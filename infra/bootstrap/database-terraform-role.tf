@@ -60,6 +60,12 @@ resource "aws_iam_role_policy" "github_database_terraform" {
         Effect = "Allow", Action = ["rds:CreateDBSubnetGroup", "rds:ModifyDBSubnetGroup", "rds:DeleteDBSubnetGroup", "rds:AddTagsToResource", "rds:RemoveTagsFromResource"], Resource = "arn:aws:rds:sa-east-1:456687462806:subgrp:fiap-*"
       },
       {
+        Effect = "Allow", Action = ["dynamodb:CreateTable", "dynamodb:DeleteTable", "dynamodb:UpdateTable", "dynamodb:DescribeTable", "dynamodb:DescribeContinuousBackups", "dynamodb:UpdateContinuousBackups", "dynamodb:DescribeTimeToLive", "dynamodb:ListTagsOfResource", "dynamodb:TagResource", "dynamodb:UntagResource"], Resource = "arn:aws:dynamodb:sa-east-1:456687462806:table/fiap-*-ms-execution"
+      },
+      {
+        Effect = "Allow", Action = ["dynamodb:ListTables"], Resource = "*"
+      },
+      {
         Effect = "Allow", Action = ["ec2:Describe*"], Resource = "*"
       },
       {

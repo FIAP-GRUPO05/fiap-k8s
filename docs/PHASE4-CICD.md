@@ -16,9 +16,10 @@ próprio limite de cobertura. O primeiro consumidor é `ms-os` (90%).
 
 Cada serviço terá repositório ECR, imagem, ServiceAccount, Deployment e Service
 Kubernetes próprios. `ms-os`, `ms-billing`, `ms-inventory` e `ms-notification` terão
-banco, usuário e segredo PostgreSQL exclusivos por ambiente. Os BFFs e `ms-execution`
-só receberão banco se o código exigir persistência própria. Nenhum serviço receberá
-credenciais de banco de outro serviço.
+banco, usuário e segredo PostgreSQL exclusivos por ambiente. `ms-execution` terá
+tabela DynamoDB exclusiva por ambiente, atendendo ao requisito de banco NoSQL da
+Fase 4. Os BFFs não terão acesso direto a bancos de microsserviços. Nenhum serviço
+receberá credenciais de banco de outro serviço.
 
 O publicador de `ms-os` envia `OsAberta` ao tópico SNS FIFO após a transação local ser
 registrada na outbox. Os consumidores receberão mensagens por filas SQS próprias,
