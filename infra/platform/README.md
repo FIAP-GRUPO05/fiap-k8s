@@ -33,6 +33,33 @@ Credenciais permanecem nos perfis AWS locais, OIDC ou Secrets Manager.
 
 ## Deploy privado e observabilidade
 
+### Mensageria da Fase 4 em `develop`
+
+`phase4_messaging.tf` cria quatro tópicos SNS FIFO (`os`, `billing`, `inventory`,
+`execution`), três filas SQS FIFO e uma DLQ por fila. As assinaturas usam filtros
+no corpo JSON da mensagem; `raw_message_delivery=true` entrega o mesmo contrato
+que os consumidores aceitam. A política de cada fila permite envio somente dos
+tópicos previstos desta conta.
+
+| Fila | Origem e tipos aceitos | Consumidor |
+| --- | --- | --- |
+| `execution_commands` | OS: `ExecucaoSolicitada`, `ExecucaoCancelamentoSolicitado` | `ms-execution` |
+| `saga_results` | Billing: `OrcamentoCriado`, `OrcamentoAprovado`, `OrcamentoRecusado`, `PagamentoAprovado`; Inventory: `EstoqueReservado`, `EstoqueLiberado`; Execution: `ExecucaoEnfileirada`, `ExecucaoIniciada`, `ExecucaoConcluida`, `ExecucaoCancelada` | `ms-os` |
+| `notifications` | OS: `service-order.status-changed` | `ms-notification` |
+
+Os outputs `phase4_topic_arns`, `phase4_queue_urls` e `phase4_dlq_urls` fornecem
+os identificadores para configurar cada serviço. As filas têm retenção de quatro
+dias, visibilidade de 60 segundos e enviam mensagens para DLQ após cinco
+recebimentos sem sucesso. A DLQ retém as mensagens por 14 dias.
+
+Esta etapa provisiona somente a mensageria de `develop`. Antes de ativar
+`OUTBOX_PUBLISHER_ENABLED`, `SAGA_CONSUMER_ENABLED`, `EXECUTION_CONSUMER_ENABLED`
+e `NOTIFICATION_SQS_ENABLED`, é preciso criar as permissões IAM por serviço e
+passar os ARNs/URLs pelo deploy. O executor de deploy atual atende apenas
+`ms-os` e mantém o publicador desligado. Não aplique essas flags isoladamente:
+o fluxo exige que produtores e consumidores estejam prontos e que as DLQs sejam
+monitoradas. Homologação e produção serão recursos próprios em uma próxima etapa.
+
 `fiap-platform-bootstrap` cria os namespaces e instala o chart New Relic
 `8.0.34`, com metricas, eventos, logs e instrumentacao Java. O agente Java usa
 um digest imutavel. Esse executor precisa de administracao do cluster para
